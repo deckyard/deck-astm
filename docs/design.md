@@ -173,7 +173,7 @@ to be well-formed.
 
 ## Dependencies on the interpreter
 
-Floor `>=0.28.0` (the calls 0.29.0 removes are replaced by their 0.28.0 forms), capability `net`, for the UTF-8 codecs of
+Floor `>=0.29.0` (`channel.size`; the calls 0.29.0 removed use their newer forms), capability `net`, for the UTF-8 codecs of
 `encoding.encode` / `decode` and `strings.replicate`. From `jennifer`'s
 milestones:
 
