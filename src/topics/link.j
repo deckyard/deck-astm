@@ -105,7 +105,7 @@ def struct Frame {
  *   def p as astm.Profile init astm.profile();
  *   $p.encoding = "windows-1252";
  */
-export func profile() {
+export func profile() as Profile {
     return Profile{
         instrument: false,
         encoding: "iso-8859-1",
@@ -125,7 +125,7 @@ export func profile() {
  *
  * @return {Profile} the profile
  */
-export func instrumentProfile() {
+export func instrumentProfile() as Profile {
     def p as Profile init profile();
     $p.instrument = true;
     $p.contentionWaitMs = 1000;
@@ -224,7 +224,7 @@ func startLink(kind as string, conn as net.Conn, port as serial.Port, p as Profi
  * @example
  *   def link as astm.Link init astm.connect("10.0.0.20:4001", astm.profile());
  */
-export func connect(address as string, p as Profile) {
+export func connect(address as string, p as Profile) as Link {
     checkProfile($p);
     def conn as net.Conn init net.Conn{};
     try {
@@ -249,7 +249,7 @@ export func connect(address as string, p as Profile) {
  *   def server as net.Listener init astm.listen(":4001");
  *   def link as astm.Link init astm.accept($server, astm.profile());
  */
-export func listen(address as string) {
+export func listen(address as string) as net.Listener {
     try {
         return net.listen($address);
     } catch (e) {
@@ -269,7 +269,7 @@ export func listen(address as string) {
  * @return {Link} the link
  * @throws {Error} kind "astm" when the profile is invalid; kind "closed" when the listener is closed; kind "net" (a `net.NetError`) when it fails
  */
-export func accept(listener as net.Listener, p as Profile) {
+export func accept(listener as net.Listener, p as Profile) as Link {
     checkProfile($p);
     def conn as net.Conn init net.Conn{};
     try {
@@ -297,7 +297,7 @@ export func accept(listener as net.Listener, p as Profile) {
  *   def link as astm.Link init astm.openSerial(
  *       "/dev/ttyUSB0", serial.Options{baud: 9600}, astm.profile());
  */
-export func openSerial(path as string, options as serial.Options, p as Profile) {
+export func openSerial(path as string, options as serial.Options, p as Profile) as Link {
     checkProfile($p);
     def port as serial.Port init serial.Port{};
     try {
@@ -313,7 +313,7 @@ export func openSerial(path as string, options as serial.Options, p as Profile) 
  *
  * @param l {Link} the link
  */
-export func close(l as Link) {
+export func close(l as Link) as null {
     try {
         if ($l.kind == "tcp") {
             net.close($l.conn);
@@ -321,7 +321,7 @@ export func close(l as Link) {
             serial.close($l.port);
         }
     } catch (e) {
-        return null;
+        return;
     }
 }
 
@@ -612,7 +612,7 @@ func piecesOf(messages as list of Message, p as Profile) {
  * @example
  *   astm.send($link, [astm.orderMessage("LIS", $orders, "N")]);
  */
-export func send(l as Link, messages as list of Message) {
+export func send(l as Link, messages as list of Message) as null {
     if (len($messages) == 0) {
         fail("no messages to send");
     }
@@ -767,7 +767,7 @@ func settle(l as Link) {
  *       }
  *   }
  */
-export func receive(l as Link, waitMs as int) {
+export func receive(l as Link, waitMs as int) as list of Message {
     checkRange($waitMs, 0, 86400000, "the wait");
     def text as string init "";
     if (channel.size($l.inbox) > 0) {

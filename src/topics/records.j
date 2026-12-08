@@ -61,7 +61,7 @@ export def struct Message {
  * @example
  *   def d as astm.Delimiters init astm.delimiters("!~*%");
  */
-export func delimiters(definition as string) {
+export func delimiters(definition as string) as Delimiters {
     if (len($definition) != 4) {
         fail("a delimiter definition is 4 characters, got " + shown($definition));
     }
@@ -104,7 +104,7 @@ func definitionOf(d as Delimiters) {
  * @example
  *   def r as astm.Record init astm.record("R", $d);
  */
-export func record(type as string, d as Delimiters) {
+export func record(type as string, d as Delimiters) as Record {
     checkType($type);
     if ($type == "H") {
         return Record{fields: ["H", $d.repetition + $d.component + $d.escape], delimiters: $d};
@@ -130,7 +130,7 @@ func checkType(type as string) {
  * @param r {Record} the record
  * @return {string} such as `H`, `P`, `O`, `R`
  */
-export func recordType(r as Record) {
+export func recordType(r as Record) as string {
     if (len($r.fields) == 0) {
         fail("a record without fields");
     }
@@ -229,7 +229,7 @@ func countFields(count as int, line as string, d as Delimiters) {
  *       io.printf("%d records\n", len($m.records));
  *   }
  */
-export func parse(text as string) {
+export func parse(text as string) as list of Message {
     if ($text == "") {
         fail("no records");
     }
@@ -290,7 +290,7 @@ export func parse(text as string) {
  * @example
  *   def m as astm.Message init astm.message([$h, $p, $o, $l]);
  */
-export func message(records as list of Record) {
+export func message(records as list of Record) as Message {
     if (len($records) < 2) {
         fail("a message has at least an H and an L record");
     }
@@ -318,7 +318,7 @@ export func message(records as list of Record) {
  * @param m {Message} the message
  * @return {string} its records
  */
-export func encode(m as Message) {
+export func encode(m as Message) as string {
     def lines as list of string init [];
     for (def r in $m.records) {
         $lines[] = encodeRecord($r);
@@ -333,7 +333,7 @@ export func encode(m as Message) {
  * @return {string} its fields joined by the field delimiter
  * @throws {Error} kind "astm" when the record is not valid: see `message`
  */
-export func encodeRecord(r as Record) {
+export func encodeRecord(r as Record) as string {
     checkRecord($r);
     return strings.join($r.fields, $r.delimiters.field);
 }
@@ -356,7 +356,7 @@ func checkField(n as int) {
  * @param n {int} the field number, from 1
  * @return {string} the field
  */
-export func raw(r as Record, n as int) {
+export func raw(r as Record, n as int) as string {
     checkField($n);
     if ($n > len($r.fields)) {
         return "";
@@ -390,7 +390,7 @@ func checkNotDefinition(r as Record, n as int) {
  * @example
  *   def sample as string init astm.field($order, 3);
  */
-export func field(r as Record, n as int) {
+export func field(r as Record, n as int) as string {
     def s as string init raw($r, $n);
     if ($n == 2 and recordType($r) == "H") {
         return $s;
@@ -413,7 +413,7 @@ export func field(r as Record, n as int) {
  * @param n {int} the field number, from 1
  * @return {int} the number of repeats
  */
-export func repeats(r as Record, n as int) {
+export func repeats(r as Record, n as int) as int {
     checkNotDefinition($r, $n);
     def s as string init raw($r, $n);
     if ($s == "") {
@@ -431,7 +431,7 @@ export func repeats(r as Record, n as int) {
  * @return {list of string} its components, empty when the repeat is absent
  * @throws {Error} kind "astm" on an invalid escape sequence
  */
-export func components(r as Record, n as int, rep as int) {
+export func components(r as Record, n as int, rep as int) as list of string {
     checkNotDefinition($r, $n);
     if ($rep < 1) {
         fail(io.sprintf("repeats are numbered from 1, got %d", $rep));
@@ -463,7 +463,7 @@ export func components(r as Record, n as int, rep as int) {
  * @example
  *   def test as string init astm.component($result, 3, 1, 4);   # ^^^GLU -> GLU
  */
-export func component(r as Record, n as int, rep as int, component as int) {
+export func component(r as Record, n as int, rep as int, component as int) as string {
     if ($component < 1) {
         fail(io.sprintf("components are numbered from 1, got %d", $component));
     }
@@ -483,7 +483,7 @@ export func component(r as Record, n as int, rep as int, component as int) {
  * @return {list of string} one value per repeat
  * @throws {Error} kind "astm" on an invalid escape sequence
  */
-export func values(r as Record, n as int) {
+export func values(r as Record, n as int) as list of string {
     return componentOfEach($r, $n, 1);
 }
 
@@ -549,7 +549,7 @@ func put(r as Record, n as int, text as string) {
  * @example
  *   $p = astm.setField($p, 3, "PAT-1001");
  */
-export func setField(r as Record, n as int, value as string) {
+export func setField(r as Record, n as int, value as string) as Record {
     def text as string init escaped($value, $r.delimiters);
     $r = put($r, $n, $text);
     return $r;
@@ -568,7 +568,12 @@ export func setField(r as Record, n as int, value as string) {
  * @example
  *   $o = astm.setComponent($o, 5, 1, 4, "GLU");   # ^^^GLU
  */
-export func setComponent(r as Record, n as int, rep as int, component as int, value as string) {
+export func setComponent(
+    r as Record,
+    n as int,
+    rep as int,
+    component as int,
+    value as string) as Record {
     checkNotDefinition($r, $n);
     if ($rep < 1 or $component < 1) {
         fail(io.sprintf(
@@ -611,7 +616,7 @@ export func setComponent(r as Record, n as int, rep as int, component as int, va
  * @example
  *   $q = astm.setRaw($q, 5, "^^^ALL");
  */
-export func setRaw(r as Record, n as int, text as string) {
+export func setRaw(r as Record, n as int, text as string) as Record {
     if (strings.contains($text, $r.delimiters.field) or regex.matches(CONTROL, $text)) {
         fail("raw field text holds the field delimiter or a control character: " + shown($text));
     }

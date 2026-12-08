@@ -121,7 +121,7 @@ export def struct Query {
  *       io.printf("%s %s = %s %s\n", $r.sampleId, $r.test, $r.value, $r.units);
  *   }
  */
-export func results(m as Message) {
+export func results(m as Message) as list of Result {
     def out as list of Result init [];
     def patientId as string init "";
     def order as Record init record("O", $m.delimiters);
@@ -178,7 +178,7 @@ export func results(m as Message) {
  *   def o as astm.Order init astm.order("S-1001", ["GLU", "CREA"]);
  *   $o.patientId = "PAT-1";
  */
-export func order(sampleId as string, tests as list of string) {
+export func order(sampleId as string, tests as list of string) as Order {
     return Order{
         patientId: "",
         patientName: "",
@@ -201,7 +201,7 @@ export func order(sampleId as string, tests as list of string) {
  * @return {list of Order} the orders
  * @throws {Error} kind "astm" when a field it reads has an invalid escape sequence
  */
-export func orders(m as Message) {
+export func orders(m as Message) as list of Order {
     def out as list of Order init [];
     def p as Record init record("P", $m.delimiters);
     for (def r in $m.records) {
@@ -269,7 +269,10 @@ func terminatorFrom(termination as string, d as Delimiters) {
  * @example
  *   def m as astm.Message init astm.orderMessage("LIS", [astm.order("S-1001", ["GLU"])], "N");
  */
-export func orderMessage(sender as string, orders as list of Order, termination as string) {
+export func orderMessage(
+    sender as string,
+    orders as list of Order,
+    termination as string) as Message {
     def d as Delimiters init delimiters(DEFAULT_DELIMITERS);
     def records as list of Record init [headerFrom($sender, $d)];
     def patients as int init 0;
@@ -321,7 +324,7 @@ export func orderMessage(sender as string, orders as list of Order, termination 
  *       io.printf("orders asked for %s\n", strings.join($q.sampleIds, ", "));
  *   }
  */
-export func queries(m as Message) {
+export func queries(m as Message) as list of Query {
     def out as list of Query init [];
     for (def r in $m.records) {
         if ($r.fields[0] == "Q") {
@@ -356,7 +359,7 @@ export func queryMessage(
     sender as string,
     sampleIds as list of string,
     tests as list of string,
-    status as string) {
+    status as string) as Message {
     if (len($sampleIds) == 0 or len($tests) == 0) {
         fail("a query needs a specimen ID and a test");
     }
