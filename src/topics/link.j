@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # astm - link: the LIS01 (E1381) low-level protocol over TCP or a serial
 # port. Establishment (ENQ / ACK / NAK / EOT), frames with numbers and
@@ -357,7 +357,7 @@ func since(start as time.Time) {
  * @throws {Error} kind "closed" when the connection closed; kind "net" (a `net.NetError`) when it failed
  */
 func readByte(l as Link, ms as int) {
-    if (channel.len($l.input) > 0) {
+    if (channel.size($l.input) > 0) {
         return channel.recv($l.input);
     }
     if ($l.kind == "pipe") {
@@ -432,10 +432,17 @@ func waitPipe(l as Link, ms as int) {
             return task.waitTimeout($waiter, $ms);
         } catch (e) {
             if ($e.kind != "timeout") {
+                # This task was cancelled or the wait failed: stop the
+                # waiter and let it go, or it ends unobserved.
+                task.cancel($waiter);
+                task.discard($waiter);
                 throw $e;
             }
         }
+        # Discarded as well as cancelled: this task may itself be stopped
+        # before the wait below observes the waiter.
         task.cancel($waiter);
+        task.discard($waiter);
         try {
             return task.wait($waiter);
         } catch (e) {
@@ -660,7 +667,7 @@ func establish(l as Link) {
                 def start as time.Time init time.now();
                 def text as string init receiveTransmission($l, $p.replyTimeoutMs);
                 if ($text != "") {
-                    if (channel.len($l.inbox) >= INBOX_CAPACITY) {
+                    if (channel.size($l.inbox) >= INBOX_CAPACITY) {
                         fail(io.sprintf(
                             "%d transmissions received while sending are not read",
                             INBOX_CAPACITY));
@@ -763,7 +770,7 @@ func settle(l as Link) {
 export func receive(l as Link, waitMs as int) {
     checkRange($waitMs, 0, 86400000, "the wait");
     def text as string init "";
-    if (channel.len($l.inbox) > 0) {
+    if (channel.size($l.inbox) > 0) {
         $text = channel.recv($l.inbox);
     } else {
         $text = receiveTransmission($l, $waitMs);
