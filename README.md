@@ -14,6 +14,8 @@ LIS or for an instrument simulator. Strict: a damaged frame is refused with
 NAK, records that break LIS02 are an error, and a device that differs from
 the standard in a documented way gets a `Profile`, not leniency.
 
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+
 **[Documentation](https://deckyard.github.io/deck-astm/)**
 
 ## Install
@@ -43,7 +45,7 @@ astm.close($link);
 
 ## Requirements
 
-Jennifer 0.28.0 or newer and the default `jennifer` binary: the deck needs
+Jennifer 0.29.0 or newer and the default `jennifer` binary: the deck needs
 `net`, which the stock `jennifer-tiny` lacks. A serial port needs Linux™.
 
 ## Development
