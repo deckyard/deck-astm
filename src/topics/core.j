@@ -5,7 +5,9 @@
 # astm - core: the error helper and the control characters of LIS01. Spliced
 # into astm.j via include.
 
-/** The delimiter definition most instruments use: field `|`, repeat `\`, component `^`, escape `&`. */
+/**
+ * The delimiter definition most instruments use: field `|`, repeat `\`, component `^`, escape `&`.
+ */
 export def const DEFAULT_DELIMITERS as string init '|\^&';
 
 # the LIS01 control characters
@@ -27,7 +29,8 @@ def const CONTROL as string init '[\x00-\x1f\x7f]';
 
 # what an error message never shows: control characters and the bidi controls
 # that reorder a terminal line
-def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{200e}\x{200f}\x{202a}-\x{202e}\x{2066}-\x{2069}]';
+def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{200e}\x{200f}' +
+    '\x{202a}-\x{202e}\x{2066}-\x{2069}]';
 
 /**
  * Throw an astm error.

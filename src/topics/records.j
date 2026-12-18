@@ -57,7 +57,8 @@ export def struct Message {
  *
  * @param definition {string} the four characters
  * @return {Delimiters} the delimiters
- * @throws {Error} kind "astm" unless they are four distinct printable ASCII characters that are not letters, digits or spaces
+ * @throws {Error} kind "astm" unless they are four distinct printable ASCII characters that are not
+ *   letters, digits or spaces
  * @example
  *   def d as astm.Delimiters init astm.delimiters("!~*%");
  */
@@ -172,7 +173,8 @@ func checkRecord(r as Record) {
  * @param text {string} the record
  * @param d {Delimiters} the delimiters of its message
  * @return {Record} the record
- * @throws {Error} kind "astm" when it is empty, holds a control character, has no valid type, or a header's definition differs from `d`
+ * @throws {Error} kind "astm" when it is empty, holds a control character, has no valid type, or a
+ *   header's definition differs from `d`
  */
 func parseRecord(text as string, d as Delimiters) {
     if ($text == "") {
@@ -223,7 +225,10 @@ func countFields(count as int, line as string, d as Delimiters) {
  *
  * @param text {string} the records
  * @return {list of Message} the messages in order
- * @throws {Error} kind "astm" when the text is empty, a record does not end with a CR, a record comes before an H or after its L, a message lacks its L, or a record does not parse; kind "limit" when the text holds more than `MAX_RECORDS` records or `MAX_FIELDS` fields, repeats and components
+ * @throws {Error} kind "astm" when the text is empty, a record does not end with a CR, a record
+ *   comes before an H or after its L, a message lacks its L, or a record does not parse; kind
+ *   "limit" when the text holds more than `MAX_RECORDS` records or `MAX_FIELDS` fields, repeats and
+ *   components
  * @example
  *   for (def m in astm.parse($text)) {
  *       io.printf("%d records\n", len($m.records));
@@ -253,7 +258,11 @@ export func parse(text as string) as list of Message {
                 fail(io.sprintf("record %d: a header before the L of the message before it", $n));
             }
             if (len($line) < 5) {
-                fail(io.sprintf("record %d: a header without its delimiters: %s", $n, shown($line)));
+                fail(io.sprintf(
+                    "record %d: a header without " +
+                        "its delimiters: %s",
+                    $n,
+                    shown($line)));
             }
             $d = delimiters($line[1..5]);
             $fields = countFields($fields, $line, $d);
@@ -386,7 +395,8 @@ func checkNotDefinition(r as Record, n as int) {
  * @param r {Record} the record
  * @param n {int} the field number, from 1
  * @return {string} the value, `""` when the field is empty or absent
- * @throws {Error} kind "astm" when the field has repeats or components, or an invalid escape sequence
+ * @throws {Error} kind "astm" when the field has repeats or components, or an invalid escape
+ *   sequence
  * @example
  *   def sample as string init astm.field($order, 3);
  */
@@ -612,7 +622,8 @@ export func setComponent(
  * @param n {int} the field number, from 2
  * @param text {string} the text
  * @return {Record} the record with the field set
- * @throws {Error} kind "astm" when the text holds the field delimiter, a control character or an invalid escape sequence
+ * @throws {Error} kind "astm" when the text holds the field delimiter, a control character or an
+ *   invalid escape sequence
  * @example
  *   $q = astm.setRaw($q, 5, "^^^ALL");
  */
@@ -701,7 +712,8 @@ func checkEscapes(s as string, d as Delimiters) {
  * @param s {string} the escaped text
  * @param d {Delimiters} the delimiters
  * @return {string} the value
- * @throws {Error} kind "astm" on an unclosed or unknown escape sequence, bad hex, or a local `Z` sequence, which has no meaning outside its system (read such a field with `raw`)
+ * @throws {Error} kind "astm" on an unclosed or unknown escape sequence, bad hex, or a local `Z`
+ *   sequence, which has no meaning outside its system (read such a field with `raw`)
  */
 func unescaped(s as string, d as Delimiters) {
     if (not strings.contains($s, $d.escape)) {

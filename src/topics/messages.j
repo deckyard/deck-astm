@@ -72,7 +72,8 @@ export def struct Result {
  * @field collected {string} O-8, when the specimen was collected, `YYYYMMDDHHMMSS`
  * @field action {string} O-12, the action code: `N` (new), `A` (add), `C` (cancel), `Q` (QC), ...
  * @field specimen {string} O-16 component 1, the specimen type
- * @field reportType {string} O-26: `O` (order), `Q` (response to a query), `F` (final), `X` (cancelled), ...
+ * @field reportType {string} O-26: `O` (order), `Q` (response to a query), `F` (final), `X`
+ *   (cancelled), ...
  */
 export def struct Order {
     patientId as string,
@@ -115,7 +116,8 @@ export def struct Query {
  *
  * @param m {Message} the message
  * @return {list of Result} the results
- * @throws {Error} kind "astm" when an R record comes before any O record of its patient, or a field it reads has an invalid escape sequence
+ * @throws {Error} kind "astm" when an R record comes before any O record of its patient, or a field
+ *   it reads has an invalid escape sequence
  * @example
  *   for (def r in astm.results($m)) {
  *       io.printf("%s %s = %s %s\n", $r.sampleId, $r.test, $r.value, $r.units);
@@ -263,9 +265,11 @@ func terminatorFrom(termination as string, d as Delimiters) {
  *
  * @param sender {string} the sender's name, H-5
  * @param orders {list of Order} the orders
- * @param termination {string} the L record's code: `N` (normal), `F` (last request for information processed), `I` (no information available), ...
+ * @param termination {string} the L record's code: `N` (normal), `F` (last request for information
+ *   processed), `I` (no information available), ...
  * @return {Message} the message, with the default delimiters
- * @throws {Error} kind "astm" when an order has no specimen ID or no test, or the termination code is unknown
+ * @throws {Error} kind "astm" when an order has no specimen ID or no test, or the termination code
+ *   is unknown
  * @example
  *   def m as astm.Message init astm.orderMessage("LIS", [astm.order("S-1001", ["GLU"])], "N");
  */

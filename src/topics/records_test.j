@@ -264,7 +264,8 @@ func testRecordsMustEncodeAsOne() {
 }
 
 func testHighlightAndLocalEscapes() {
-    def r as Record init parse("H|\\^&\rC|1|I|&H&bold&N& text|I\rC|2|I|a&Z1b&c|I\rL|1\r")[0].records[1];
+    def r as Record init parse("H|\\^&\rC|1|I|&H&bold&N& text|I\r" +
+        "C|2|I|a&Z1b&c|I\rL|1\r")[0].records[1];
     testing.assertEqual(field($r, 4), "bold text");
     def local as Record init parse("H|\\^&\rC|2|I|a&Z1b&c|I\rL|1\r")[0].records[1];
     testing.assertEqual(raw($local, 4), "a&Z1b&c");
@@ -289,7 +290,8 @@ func testParseRefusesInvalidEscapes() {
         testing.assertContains(parseError("H|\\^&\r" + $bad + "\rL|1\r"), "escape sequence");
     }
     def started as time.Time init time.now();
-    def r as Record init parse("H|\\^&\rC|1|I|" + strings.replicate("é&H&", 20000) + "|I\rL|1\r")[0].records[1];
+    def r as Record init parse("H|\\^&\rC|1|I|" + strings.replicate("é&H&", 20000) +
+        "|I\rL|1\r")[0].records[1];
     testing.assertEqual(len(field($r, 4)), 20000);
     testing.assertTrue(time.milliseconds(time.sub(time.now(), $started)) < 5000);
 }

@@ -103,7 +103,8 @@ func testQueries() {
     testing.assertEqual($q.tests, ["ALL"]);
     testing.assertEqual($q.status, "O");
     def ranged as Query init queries(
-        parse("H|\\^&\rQ|1|PAT-1^S-9^^||^^^GLU||20260101000000|20260201000000|||||F\rL|1|N\r")[0])[0];
+        parse("H|\\^&\rQ|1|PAT-1^S-9^^||^^^GLU||20260101000000|20260201000000|||||F\r" +
+            "L|1|N\r")[0])[0];
     testing.assertEqual($ranged.patientIds, ["PAT-1"]);
     testing.assertEqual($ranged.begin + "-" + $ranged.end, "20260101000000-20260201000000");
     testing.assertEqual($ranged.status, "F");
