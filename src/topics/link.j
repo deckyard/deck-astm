@@ -37,15 +37,22 @@ def const CHUNK as int init 4096;
  * the computer system (the LIS), `instrumentProfile()` for an instrument;
  * set a field to match a device that differs.
  *
- * @field instrument {bool} this side is the instrument, which wins contention (both sides sending ENQ at once)
- * @field encoding {string} the character set of the text: `iso-8859-1` (default), `windows-1252`, `ascii`, `utf-8`, ...
- * @field frameSize {int} the most text bytes in a frame, both ways: 1 to 64000, 240 by default; a longer frame received is refused with NAK
- * @field retries {int} how often a frame refused with NAK is sent again, and how many busy NAKs to an ENQ are waited out: 0 to 100, 6 by default
+ * @field instrument {bool} this side is the instrument, which wins contention (both sides sending
+ *   ENQ at once)
+ * @field encoding {string} the character set of the text: `iso-8859-1` (default), `windows-1252`,
+ *   `ascii`, `utf-8`, ...
+ * @field frameSize {int} the most text bytes in a frame, both ways: 1 to 64000, 240 by default; a
+ *   longer frame received is refused with NAK
+ * @field retries {int} how often a frame refused with NAK is sent again, and how many busy NAKs to
+ *   an ENQ are waited out: 0 to 100, 6 by default
  * @field replyTimeoutMs {int} how long a sender waits for a reply: 15000 by default
  * @field frameTimeoutMs {int} how long a receiver waits for the next frame: 30000 by default
- * @field busyWaitMs {int} how long a sender waits after a busy NAK before the next ENQ: 10000 by default
- * @field contentionWaitMs {int} how long a side that lost contention waits before its next ENQ: 20000 for the computer system, 1000 for an instrument
- * @field maxBytes {int} the largest transmission read or sent: 1024 to 67108864 bytes, 128 KiB by default
+ * @field busyWaitMs {int} how long a sender waits after a busy NAK before the next ENQ: 10000 by
+ *   default
+ * @field contentionWaitMs {int} how long a side that lost contention waits before its next ENQ:
+ *   20000 for the computer system, 1000 for an instrument
+ * @field maxBytes {int} the largest transmission read or sent: 1024 to 67108864 bytes, 128 KiB by
+ *   default
  */
 export def struct Profile {
     instrument as bool,
@@ -220,7 +227,9 @@ func startLink(kind as string, conn as net.Conn, port as serial.Port, p as Profi
  * @param address {string} `host:port`
  * @param p {Profile} how this side behaves
  * @return {Link} the link
- * @throws {Error} kind "astm" when the profile is invalid; kind "timeout" when the address cannot be reached within the reply timeout; kind "net" (a `net.NetError`) when the connection is refused or fails
+ * @throws {Error} kind "astm" when the profile is invalid; kind "timeout" when the address cannot
+ *   be reached within the reply timeout; kind "net" (a `net.NetError`) when the connection is
+ *   refused or fails
  * @example
  *   def link as astm.Link init astm.connect("10.0.0.20:4001", astm.profile());
  */
@@ -244,7 +253,8 @@ export func connect(address as string, p as Profile) as Link {
  *
  * @param address {string} `host:port`, `:4001` for every address
  * @return {net.Listener} the listener, for `accept`; `net.close` stops it
- * @throws {Error} kind "astm" when the address is malformed; kind "net" (a `net.NetError`) when it cannot be bound
+ * @throws {Error} kind "astm" when the address is malformed; kind "net" (a `net.NetError`) when it
+ *   cannot be bound
  * @example
  *   def server as net.Listener init astm.listen(":4001");
  *   def link as astm.Link init astm.accept($server, astm.profile());
@@ -267,7 +277,8 @@ export func listen(address as string) as net.Listener {
  * @param listener {net.Listener} from `listen`
  * @param p {Profile} how this side behaves
  * @return {Link} the link
- * @throws {Error} kind "astm" when the profile is invalid; kind "closed" when the listener is closed; kind "net" (a `net.NetError`) when it fails
+ * @throws {Error} kind "astm" when the profile is invalid; kind "closed" when the listener is
+ *   closed; kind "net" (a `net.NetError`) when it fails
  */
 export func accept(listener as net.Listener, p as Profile) as Link {
     checkProfile($p);
@@ -289,7 +300,8 @@ export func accept(listener as net.Listener, p as Profile) as Link {
  * default `jennifer` binary.
  *
  * @param path {string} the device, such as `/dev/ttyUSB0`
- * @param options {serial.Options} the line settings; LIS01's are 9600 baud, 8 data bits, no parity, 1 stop bit
+ * @param options {serial.Options} the line settings; LIS01's are 9600 baud, 8 data bits, no parity,
+ *   1 stop bit
  * @param p {Profile} how this side behaves
  * @return {Link} the link
  * @throws {Error} kind "astm" when the profile is invalid or the port cannot be opened
@@ -354,7 +366,8 @@ func since(start as time.Time) {
  * @param l {Link} the link
  * @param ms {int} how long to wait, 0 to only look
  * @return {int} the byte, -1 when none came in time
- * @throws {Error} kind "closed" when the connection closed; kind "net" (a `net.NetError`) when it failed
+ * @throws {Error} kind "closed" when the connection closed; kind "net" (a `net.NetError`) when it
+ *   failed
  */
 func readByte(l as Link, ms as int) {
     if (channel.size($l.input) > 0) {
@@ -367,9 +380,8 @@ func readByte(l as Link, ms as int) {
     try {
         $chunk = readChunk($l, $ms);
     } catch (e) {
-        # A cancel is kind "cancelled" (jennifer after 0.25); the message
-        # match is for older interpreters and goes with the next floor raise.
-        if ($e.kind == "cancelled" or $e.message == "task cancelled") {
+        # A cancelled task is kind "cancelled": pass it on.
+        if ($e.kind == "cancelled") {
             throw $e;
         }
         if ($e.kind == "timeout") {
@@ -446,16 +458,14 @@ func waitPipe(l as Link, ms as int) {
         try {
             return task.wait($waiter);
         } catch (e) {
-            # A cancel is kind "cancelled" (jennifer after 0.25); the message
-            # match is for older interpreters and goes with the next floor raise.
-            if (not ($e.kind == "cancelled" or $e.message == "task cancelled")) {
+            # The waiter's own cancel is kind "cancelled"; anything else goes on.
+            if ($e.kind != "cancelled") {
                 throw $e;
             }
         }
     } catch (e) {
-        # A cancel is kind "cancelled" (jennifer after 0.25); the message
-        # match is for older interpreters and goes with the next floor raise.
-        if ($e.kind == "cancelled" or $e.message == "task cancelled") {
+        # A cancelled task is kind "cancelled": pass it on.
+        if ($e.kind == "cancelled") {
             throw $e;
         }
         failClosed("the connection closed");
@@ -468,7 +478,8 @@ func waitPipe(l as Link, ms as int) {
  *
  * @param l {Link} the link
  * @param data {bytes} the bytes
- * @throws {Error} kind "timeout" when a write takes longer than the reply timeout; kind "closed" when the connection is closed; kind "net" (a `net.NetError`) when it fails
+ * @throws {Error} kind "timeout" when a write takes longer than the reply timeout; kind "closed"
+ *   when the connection is closed; kind "net" (a `net.NetError`) when it fails
  */
 func transmit(l as Link, data as bytes) {
     try {
@@ -565,7 +576,8 @@ func frame(number as int, text as bytes, final as bool) {
  * @param messages {list of Message} the messages
  * @param p {Profile} the profile
  * @return {list of Piece} the pieces in order
- * @throws {Error} kind "astm" when a record holds a control character or the messages exceed the largest transmission
+ * @throws {Error} kind "astm" when a record holds a control character or the messages exceed the
+ *   largest transmission
  */
 func piecesOf(messages as list of Message, p as Profile) {
     def out as list of Piece init [];
@@ -608,7 +620,10 @@ func piecesOf(messages as list of Message, p as Profile) {
  *
  * @param l {Link} the link
  * @param messages {list of Message} the messages
- * @throws {Error} kind "astm" when nothing is to be sent, a record cannot be encoded, a frame is refused more often than the retries allow, or the receiver stays busy; kind "timeout" when no reply comes within the reply timeout; kind "closed" or "net" (a `net.NetError`) when the connection closes or fails; a transmission begun is ended with EOT
+ * @throws {Error} kind "astm" when nothing is to be sent, a record cannot be encoded, a frame is
+ *   refused more often than the retries allow, or the receiver stays busy; kind "timeout" when no
+ *   reply comes within the reply timeout; kind "closed" or "net" (a `net.NetError`) when the
+ *   connection closes or fails; a transmission begun is ended with EOT
  * @example
  *   astm.send($link, [astm.orderMessage("LIS", $orders, "N")]);
  */
@@ -630,7 +645,8 @@ export func send(l as Link, messages as list of Message) as null {
  * The establishment phase: ENQ until the receiver answers ACK.
  *
  * @param l {Link} the link
- * @throws {Error} kind "timeout" when no reply comes; kind "astm" when the receiver stays busy, contention repeats more often than the retries allow, or the receiver answers something else
+ * @throws {Error} kind "timeout" when no reply comes; kind "astm" when the receiver stays busy,
+ *   contention repeats more often than the retries allow, or the receiver answers something else
  */
 func establish(l as Link) {
     def p as Profile init $l.profile;
@@ -690,7 +706,8 @@ func establish(l as Link) {
  * @param l {Link} the link
  * @param f {bytes} the frame
  * @param number {int} its number, for messages
- * @throws {Error} kind "timeout" when no reply comes; kind "astm" when it is refused more often than the retries allow
+ * @throws {Error} kind "timeout" when no reply comes; kind "astm" when it is refused more often
+ *   than the retries allow
  */
 func sendFrame(l as Link, f as bytes, number as int) {
     def refused as int init 0;
@@ -758,8 +775,12 @@ func settle(l as Link) {
  *
  * @param l {Link} the link
  * @param waitMs {int} how long to wait for an ENQ: 0 to 86400000 ms, 0 to only look
- * @return {list of Message} the messages, empty when no transmission began in time or it held no frame
- * @throws {Error} kind "limit" when the transmission exceeds the largest one or the limits above; kind "timeout" when a frame does not follow or end within the frame timeout; kind "astm" when its text is not valid in the encoding or its records do not parse; kind "closed" when the connection closed; kind "net" (a `net.NetError`) when it fails
+ * @return {list of Message} the messages, empty when no transmission began in time or it held no
+ *   frame
+ * @throws {Error} kind "limit" when the transmission exceeds the largest one or the limits above;
+ *   kind "timeout" when a frame does not follow or end within the frame timeout; kind "astm" when
+ *   its text is not valid in the encoding or its records do not parse; kind "closed" when the
+ *   connection closed; kind "net" (a `net.NetError`) when it fails
  * @example
  *   for (def m in astm.receive($link, 1000)) {
  *       for (def r in astm.results($m)) {
@@ -888,11 +909,13 @@ func transferIn(l as Link) {
  * @param wire {int} the bytes read in this transmission
  * @param stalled {int} the frames in a row refused or repeated
  * @param p {Profile} the profile
- * @throws {Error} kind "limit" when the line carries too many bytes; kind "astm" when too many frames in a row were refused
+ * @throws {Error} kind "limit" when the line carries too many bytes; kind "astm" when too many
+ *   frames in a row were refused
  */
 func checkProgress(wire as int, stalled as int, p as Profile) {
     if ($wire > 2 * $p.maxBytes) {
-        failLimit(io.sprintf("more than %d bytes on the line in one transmission", 2 * $p.maxBytes));
+        failLimit(
+            io.sprintf("more than %d bytes on the line in one transmission", 2 * $p.maxBytes));
     }
     if ($stalled > $p.retries + 1) {
         fail(io.sprintf("%d frames in a row were refused or repeated", $stalled));
