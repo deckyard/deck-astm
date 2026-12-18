@@ -38,9 +38,8 @@ Out of scope:
 
 ## Decisions
 
-- **Strict, not lenient.** The first plan was a lenient reader that reports
-  what it tolerated, because instrument interfaces deviate from their specs.
-  The project stance is strict instead: a damaged frame (bad checksum, wrong
+- **Strict, not lenient.** Instrument interfaces deviate from their specs,
+  but the deck follows the project stance and is strict: a damaged frame (bad checksum, wrong
   number, wrong end, oversize, a control character in the text) is refused
   with NAK, because LIS01 says so, and records that break LIS02 are an
   error. There is no warnings list and no tolerated deviation. A device that
@@ -76,12 +75,10 @@ Out of scope:
 - **No reader task.** The link reads a chunk under a read deadline, returns
   its first byte and queues the rest in a channel; a timeout is "no byte
   yet". Serial and TCP use the same path, with read and write deadlines on
-  both. An earlier version spawned a reader task per link and paid for a task
-  and channel round trip per byte.
+  both, with no task and channel round trip per byte.
 - **Repeats are split once.** Reading every repeat of a field splits it a
-  single time; calling `component` per repeat was quadratic (82 s for 16,000
-  repeats). Escape decoding splits on the escape character for the same
-  reason (string positions rescan non-ASCII text).
+  single time; calling `component` per repeat is quadratic. Escape decoding
+  splits on the escape character too.
 - **Pure `.j`, a deck and not core.** ASTM is a domain protocol; it builds on
   `net`, `serial`, `encoding` and `channel` and needs nothing new from the
   interpreter beyond the serial deadlines.
@@ -111,7 +108,7 @@ whatever raised them:
   caller's own input, not a cap reached on received data.
 
 A wrapper around `net` or `serial` passes the shared kinds on as they were
-thrown. Until 0.2.0 the timers and a closed connection were kind `"astm"`.
+thrown.
 
 The deck throws plain `Error` values: there is no server status or code to
 carry.
@@ -123,11 +120,10 @@ to be well-formed.
 
 - `parse` caps at `MAX_RECORDS` (16384) records and `MAX_FIELDS` (262144)
   fields, repeats and components: about 13,000 result records (a 1 MB
-  transmission) fit. Uncapped, 1 MiB of empty fields took 1.1 GB and 65,530
-  one-field records 656 MB on Jennifer 0.27.0, since each record is a struct
-  carrying its delimiters. At the caps the worst case is about 100 MB and
-  1 s on Jennifer 0.28.0: one field of 262,000 repeats read with `values`
-  (16,384 records of 16 empty fields: 85 MB).
+  transmission) fit. Each record is a struct carrying its delimiters, so
+  empty fields and one-field records expand many times over in memory; the
+  caps bound the worst case, one field of 262,000 repeats read with `values`
+  or 16,384 records of 16 empty fields.
 - `DEFAULT_MAX_BYTES` (128 KiB) bounds a transmission read or sent, small
   enough that a dense legitimate transmission stays under the parse caps;
   `maxBytes` ranges from 1 KiB to 64 MiB.
@@ -156,35 +152,29 @@ to be well-formed.
   through a pty null modem: a transmission arrives intact and an idle
   `receive` returns on time.
 - Not tested against a real analyzer.
-- Throughput over loopback TCP is about 80 KB/s on Jennifer 0.28.0, on one
-  host (a 67 KB transmission of 1904 records), bounded by per-byte work and
-  so dependent on the host; ample for serial at 9600 baud (about 1 KB/s).
+- Throughput over loopback TCP is bounded by per-byte work and so depends on
+  the host; it is ample for serial at 9600 baud (about 1 KB/s).
 
 ## Known limitations and open questions
 
 - No profiles for named analyzers; users build them from field
   documentation.
 - Vendor record semantics are left to the caller.
-- The cancel check still matches the old `"task cancelled"` message as a
-  fallback for interpreters from before the `"cancelled"` kind; it goes at the
-  next floor raise.
 - Serial needs Linux™ and the default `jennifer` binary; `jennifer-tiny` lacks
   `net` and `serial`.
 
 ## Dependencies on the interpreter
 
-Floor `>=0.29.0` (`channel.size`; the calls 0.29.0 removed use their newer forms), capability `net`, for the UTF-8 codecs of
+Floor `>=0.29.0` (`channel.size`), capability `net`, for the UTF-8 codecs of
 `encoding.encode` / `decode` and `strings.replicate`. From `jennifer`'s
 milestones:
 
 - M28.46, serial read and write deadlines and a cancel that wakes a blocked
   `serial.read`: the LIS01 timers over serial rest on them. Found while
   writing this deck.
-- M28.48, `channel.recvTimeout`, added after this deck's per-byte
-  spawn-and-cancel workaround; the link no longer needs it for TCP or serial.
 - M28.57, the error conventions (`"limit"` for caps, `"cancelled"` matched by
   kind), and M28.65, transport failures as `net.NetError` (kind `"net"`),
   which the link passes on.
-- M29.13 and M29.11 (planned) record the costs found here: string positions
+- M29.13 and M29.11 (0.28.0) came from costs found here: string positions
   rescanning non-ASCII text, and the size of every value, which drove the
   parse caps.
