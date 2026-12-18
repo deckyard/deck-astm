@@ -76,7 +76,7 @@ the wire.
 
 `parse` reads at most `MAX_RECORDS` (16384) records and `MAX_FIELDS` (262144)
 fields, repeats and components in one call, which bounds the memory a
-hostile sender can make it use to about 100 MB.
+hostile sender can make it use to under 100 MB.
 
 ## Results, orders and queries
 
