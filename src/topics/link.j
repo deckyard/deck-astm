@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # astm - link: the LIS01 (E1381) low-level protocol over TCP or a serial
 # port. Establishment (ENQ / ACK / NAK / EOT), frames with numbers and
@@ -237,7 +237,7 @@ export func connect(address as string, p as Profile) as Link {
     checkProfile($p);
     def conn as net.Conn init net.Conn{};
     try {
-        $conn = net.connectWith($address, net.ConnectOptions{timeoutMs: $p.replyTimeoutMs});
+        $conn = net.connect($address, net.ConnectOptions{timeoutMs: $p.replyTimeoutMs});
     } catch (e) {
         # the kinds every library shares pass on as they are
         if (generic($e.kind)) {
@@ -313,7 +313,7 @@ export func openSerial(path as string, options as serial.Options, p as Profile) 
     checkProfile($p);
     def port as serial.Port init serial.Port{};
     try {
-        $port = serial.openWith($path, $options);
+        $port = serial.open($path, $options);
     } catch (e) {
         fail("cannot open " + shown($path) + ": " + $e.message);
     }
@@ -621,9 +621,10 @@ func piecesOf(messages as list of Message, p as Profile) {
  * @param l {Link} the link
  * @param messages {list of Message} the messages
  * @throws {Error} kind "astm" when nothing is to be sent, a record cannot be encoded, a frame is
- *   refused more often than the retries allow, or the receiver stays busy; kind "timeout" when no
- *   reply comes within the reply timeout; kind "closed" or "net" (a `net.NetError`) when the
- *   connection closes or fails; a transmission begun is ended with EOT
+ *   refused more often than the retries allow, the receiver stays busy, or the other side wants to
+ *   send while 4 of its transmissions wait for `receive`; kind "timeout" when no reply comes within
+ *   the reply timeout; kind "closed" or "net" (a `net.NetError`) when the connection closes or
+ *   fails; a transmission begun is ended with EOT
  * @example
  *   astm.send($link, [astm.orderMessage("LIS", $orders, "N")]);
  */
@@ -646,7 +647,8 @@ export func send(l as Link, messages as list of Message) as null {
  *
  * @param l {Link} the link
  * @throws {Error} kind "timeout" when no reply comes; kind "astm" when the receiver stays busy,
- *   contention repeats more often than the retries allow, or the receiver answers something else
+ *   contention repeats more often than the retries allow, the inbox is full, or the receiver
+ *   answers something else
  */
 func establish(l as Link) {
     def p as Profile init $l.profile;
@@ -680,14 +682,16 @@ func establish(l as Link) {
             if ($p.instrument) {
                 pause($p.contentionWaitMs);
             } else {
+                # refused before it is acknowledged, so the instrument keeps it
+                if (channel.size($l.inbox) >= INBOX_CAPACITY) {
+                    transmit($l, control(EOT));
+                    fail(io.sprintf(
+                        "%d transmissions received while sending are not read",
+                        INBOX_CAPACITY));
+                }
                 def start as time.Time init time.now();
                 def text as string init receiveTransmission($l, $p.replyTimeoutMs);
                 if ($text != "") {
-                    if (channel.size($l.inbox) >= INBOX_CAPACITY) {
-                        fail(io.sprintf(
-                            "%d transmissions received while sending are not read",
-                            INBOX_CAPACITY));
-                    }
                     channel.send($l.inbox, $text);
                 }
                 pause($p.contentionWaitMs - since($start));

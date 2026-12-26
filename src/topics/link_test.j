@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # astm - white-box tests for the link topic. Spliced into astm_test.j via
 # include.
@@ -770,4 +770,23 @@ func testCloseEndsTheLink() {
         testing.assertEqual($e.message, "astm: the connection closed");
     }
     net.close($server);
+}
+
+func testAFullInboxLeavesTheTransmissionWithTheInstrument() {
+    def l as Link init pipe();
+    for (def i in 0..INBOX_CAPACITY) {
+        channel.send($l.inbox, SMALL);
+    }
+    def p as task of string init peer(
+        $l,
+        ["r", "w <ENQ>", "s 20", "w <ENQ>", "r", "f 1 H|\\^&", "f 2 L|1|N", "w <EOT>"]);
+    try {
+        send($l, parse(SMALL));
+        missed("a full inbox");
+    } catch (e) {
+        testing.assertEqual(
+            $e.message,
+            "astm: 4 transmissions received while sending are not read");
+    }
+    testing.assertEqual(task.wait($p), "<ENQ>;<EOT>");
 }

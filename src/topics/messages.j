@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # astm - messages: the LIS02 meaning of the usual records. Results read from
 # P / O / R / C, orders read and built, queries read and built. Field numbers
@@ -355,7 +355,8 @@ export func queries(m as Message) as list of Query {
  * @param tests {list of string} the test codes, `["ALL"]` for every test
  * @param status {string} Q-13: `O` (orders only), `F` (final results), `N` (new results), ...
  * @return {Message} the message, with the default delimiters
- * @throws {Error} kind "astm" when no specimen or test is given, or the status is unknown
+ * @throws {Error} kind "astm" when no specimen or test is given, one is empty, or the status
+ *   is unknown
  * @example
  *   def m as astm.Message init astm.queryMessage("LIS", ["S-1001"], ["ALL"], "O");
  */
@@ -364,8 +365,9 @@ export func queryMessage(
     sampleIds as list of string,
     tests as list of string,
     status as string) as Message {
-    if (len($sampleIds) == 0 or len($tests) == 0) {
-        fail("a query needs a specimen ID and a test");
+    if (len($sampleIds) == 0 or len($tests) == 0 or lists.contains($sampleIds, "") or
+        lists.contains($tests, "")) {
+        fail("a query needs a specimen ID and a test, and no empty one");
     }
     if (not lists.contains(QUERY_STATUSES, $status)) {
         fail("the query status must be one of " + strings.join(QUERY_STATUSES, ", ") + ", got " +

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # astm - white-box tests for the messages topic. Spliced into astm_test.j via
 # include.
@@ -121,4 +121,10 @@ func testQueries() {
     } catch (e) {
         testing.assertContains($e.message, "the query status must be one of");
     }
+}
+
+func testAQueryRefusesEmptySpecimensAndTests() {
+    testing.assertThrowsArgs("queryMessage", ["LIS", [""], ["ALL"], "O"], "astm");
+    testing.assertThrowsArgs("queryMessage", ["LIS", ["S-1", ""], ["ALL"], "O"], "astm");
+    testing.assertThrowsArgs("queryMessage", ["LIS", ["S-1"], ["GLU", ""], "O"], "astm");
 }

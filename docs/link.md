@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Talking to an instrument
 
 LIS01 moves messages over a serial line, and over TCP the same way: the
@@ -89,7 +86,9 @@ When both sides send ENQ at once, the instrument goes first. With
 keeps it for the next `receive`, waits `contentionWaitMs` (20 s) and sends.
 With `instrumentProfile()` it waits 1 s and sends its ENQ again. Either
 gives up after `retries` contentions in a row (a line that echoes, or two
-instruments), sending EOT.
+instruments), sending EOT. At most 4 transmissions wait for `receive`: with
+4 unread, `send` fails instead of acknowledging a fifth, so the instrument
+keeps it.
 
 ## Profiles
 

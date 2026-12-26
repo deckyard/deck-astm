@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Design
 
 ## Scope
@@ -165,7 +162,8 @@ to be well-formed.
 
 ## Dependencies on the interpreter
 
-Floor `>=0.29.0` (`channel.size`), capability `net`, for the UTF-8 codecs of
+Floor `>=0.31.0` (`serial.open` with `serial.Options`, M32.26; `channel.size`
+from 0.29.0), capability `net`, for the UTF-8 codecs of
 `encoding.encode` / `decode` and `strings.replicate`. From `jennifer`'s
 milestones:
 

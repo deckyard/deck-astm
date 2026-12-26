@@ -45,7 +45,7 @@ astm.close($link);
 
 ## Requirements
 
-Jennifer 0.29.0 or newer and the default `jennifer` binary: the deck needs
+Jennifer 0.31.0 or newer and the default `jennifer` binary: the deck needs
 `net`, which the stock `jennifer-tiny` lacks. A serial port needs Linux™.
 
 ## Development
