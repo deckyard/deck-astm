@@ -37,8 +37,8 @@ Out of scope:
 
 - **Strict, not lenient.** Instrument interfaces deviate from their specs,
   but the deck follows the project stance and is strict: a damaged frame (bad checksum, wrong
-  number, wrong end, oversize, a control character in the text) is refused
-  with NAK, because LIS01 says so, and records that break LIS02 are an
+  number, wrong end, oversize, a control character in the text, a last frame
+  whose text does not end with the record's CR) is refused with NAK, because LIS01 says so, and records that break LIS02 are an
   error. There is no warnings list and no tolerated deviation. A device that
   differs from the standard in a documented way gets its own `Profile`.
 - **`Profile` holds every device difference.** Encoding, frame size,
@@ -91,7 +91,8 @@ whatever raised them:
   a frame, and a line that does not go quiet after a refused frame.
 - `"timeout"`: a LIS01 timer that ran out (no reply to ENQ or to a frame
   within the reply timeout, no frame or no frame end within the frame
-  timeout), and a connect or write past its deadline.
+  timeout), a line that is not quiet within the reply timeout after a refused
+  frame, and a connect or write past its deadline.
 - `"closed"`: the other side closed the connection.
 - `"net"`: a failed TCP connection (refused, reset, unreachable, a name
   that does not resolve) passes on unchanged as the `net.NetError` that
@@ -128,6 +129,11 @@ to be well-formed.
   `retries + 1` frames in a row may be refused or repeated. The ENQ wait ends
   on time even under a stream of noise, and draining stale input drops at
   most `maxBytes`.
+- The frame timer covers the wait for a frame, noise included, and then the
+  whole frame, so a peer that trickles bytes cannot hold a `receive`.
+- A record without its CR would continue into the next one, so an ETX frame
+  must end with CR, and an EOT after a refused frame fails the transmission
+  instead of returning it without that frame.
 - STX, ENQ or EOT inside a frame cut it off, so a lost frame end cannot make
   the receiver swallow the next frame.
 - A refused frame is resent only after the line has been quiet for 50 ms: a

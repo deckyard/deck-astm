@@ -49,12 +49,15 @@ while (true) { # serves until the program is stopped # lint-disable: L105
 
 Each frame is checked: its number, its ETX or ETB, its checksum (two
 upper-case hex digits), its CR LF end, no control character in its text,
-and its size. A frame that fails is answered with NAK and the sender sends
+its size, and with ETX that its text ends with the record's CR (a piece of a
+record, ended with ETB, may end anywhere). A frame that fails is answered with NAK and the sender sends
 it again; a frame sent twice (its ACK was lost) is acknowledged and kept
 once. Bytes outside frames are line noise and skipped; an STX, ENQ or EOT
 inside a frame cuts it off. The wait for the ENQ ends on time whatever
-noise arrives. The transmission fails when no frame follows within the
-frame timeout (30 s), when it ends inside a record, when its text exceeds
+noise arrives. The transmission fails when no frame begins, or a
+begun frame does not end, within the frame timeout (30 s, whatever bytes
+trickle in), when it ends inside a record or after a refused frame that was
+not sent again, when its text exceeds
 `maxBytes` or the line carries more than twice that (noise, refused frames),
 when more than `retries + 1` frames in a row are refused or repeated, or
 when its records do not parse (more than `MAX_RECORDS` records or
@@ -71,7 +74,8 @@ astm.send($link, [astm.orderMessage("LIS", $orders, "N")]);
 
 A frame answered with NAK, or with anything but ACK or EOT, is sent again,
 up to `retries` (6) times, once the line has been quiet for 50 ms, so a
-late ACK to the first copy is not taken as the reply to the second. A NAK
+late ACK to the first copy is not taken as the reply to the second; a line
+that is not quiet within the reply timeout fails with kind `"timeout"`. A NAK
 to the ENQ means the receiver is busy and is waited out (`busyWaitMs`,
 10 s) as often. No reply within the reply
 timeout (15 s) ends the transmission with EOT and fails with kind
@@ -109,10 +113,14 @@ def link as astm.Link init astm.connect("10.0.0.20:4001", $p);
 | `frameSize` | 240 | the largest frame text, both ways |
 | `retries` | 6 | frames sent again, busy NAKs waited out |
 | `replyTimeoutMs` | 15000 | how long a sender waits for a reply |
-| `frameTimeoutMs` | 30000 | how long a receiver waits for a frame |
+| `frameTimeoutMs` | 30000 | how long a receiver waits for a frame to begin, and then to end |
 | `busyWaitMs` | 10000 | the pause after a busy NAK |
 | `contentionWaitMs` | 20000 / 1000 | the pause after losing contention |
 | `maxBytes` | 128 KiB | the largest transmission |
+
+The frame timeout covers a whole frame: at 9600 baud a frame of 240 bytes
+takes 0.3 s, one of 64000 bytes 67 s, so raise it for large frames on a
+serial line.
 
 Everything else is LIS01 as written. The profile is checked when a link is
 opened.

@@ -10,7 +10,8 @@
 # Steps: `w <wire>` writes (control characters as <STX>, <ETX>, <ETB>,
 # <EOT>, <ENQ>, <ACK>, <NAK>, <CR>, <LF>), `f <n> <text>` writes a good last
 # frame with number n holding text and its CR, `e <n> <text>` a good ETB
-# frame holding text as is, `r` reads one reply (a byte, or a frame to its
+# frame holding text as is, `n <n> <text>` a good last frame holding text as
+# is, `r` reads one reply (a byte, or a frame to its
 # LF) into the log, `s <ms>` sleeps. The log is the replies joined by `;`.
 
 # the control characters by name, as the scripts write them
@@ -145,13 +146,13 @@ func play(l as Link, steps as list of string) {
         }
         if ($verb == "w") {
             feed($l, wire($rest));
-        } elseif ($verb == "f" or $verb == "e") {
+        } elseif ($verb == "f" or $verb == "e" or $verb == "n") {
             def number as int init convert.toInt($rest[..1]);
             def text as string init $rest[2..];
             if ($verb == "f") {
                 $text = $text + CR_TEXT;
             }
-            feed($l, frame($number, wire($text), $verb == "f"));
+            feed($l, frame($number, wire($text), $verb != "e"));
         } elseif ($verb == "r") {
             $log[] = nextReply($l);
         } else {
@@ -789,4 +790,175 @@ func testAFullInboxLeavesTheTransmissionWithTheInstrument() {
             "astm: 4 transmissions received while sending are not read");
     }
     testing.assertEqual(task.wait($p), "<ENQ>;<EOT>");
+}
+
+func testAFinalFrameEndsItsRecord() {
+    def l as Link init pipe();
+    # sent again with its CR, the record is kept
+    def p as task of string init peer(
+        $l,
+        [
+            "w <ENQ>",
+            "r",
+            "f 1 H|\\^&",
+            "r",
+            "n 2 R|1|^^^GLU|5.4",
+            "r",
+            "f 2 R|1|^^^GLU|5.4",
+            "r",
+            "f 3 R|2|^^^K|6.9",
+            "r",
+            # the CR in the ETB frame, nothing left for the last one
+            "e 4 L|1|N<CR>",
+            "r",
+            "n 5 ",
+            "r",
+            "w <EOT>"
+        ]);
+    def got as list of Message init receive($l, 1000);
+    testing.assertEqual(task.wait($p), "<ACK>;<ACK>;<NAK>;<ACK>;<ACK>;<ACK>;<ACK>");
+    testing.assertEqual(encode($got[0]), "H|\\^&\rR|1|^^^GLU|5.4\rR|2|^^^K|6.9\rL|1|N\r");
+    # an empty last frame does not end the record its ETB frame left open
+    def q as task of string init peer(
+        $l,
+        ["w <ENQ>", "r", "e 1 H|\\^&", "r", "n 2 ", "r", "w <EOT>"]);
+    try {
+        receive($l, 1000);
+        missed("a record without its CR");
+    } catch (e) {
+        testing.assertEqual($e.kind, "astm");
+        testing.assertEqual($e.message, "astm: the transmission ended after a refused frame");
+    }
+    testing.assertEqual(task.wait($q), "<ACK>;<ACK>;<NAK>");
+}
+
+/**
+ * Send frames over loopback TCP as an instrument does: a refused frame goes
+ * out again `retries` times, then EOT.
+ *
+ * @param address {string} the receiver
+ * @param frames {list of string} the frames' texts, `+` first for one that ends with ETB
+ * @return {task of string} the task, whose value is the replies
+ */
+func instrument(address as string, frames as list of string) {
+    return spawn {
+        def link as Link init connect($address, instrumentProfile());
+        def log as list of string init [];
+        transmit($link, control(ENQ));
+        $log[] = named(control(readByte($link, PEER_WAIT_MS)));
+        def refused as int init 0;
+        def i as int init 0;
+        while ($i < len($frames) and $refused <= $link.profile.retries) {
+            def piece as bool init strings.startsWith($frames[$i], "+");
+            def text as string init strings.trimPrefix($frames[$i], "+");
+            transmit($link, frame(($i + 1) % 8, wire($text), not $piece));
+            def reply as int init readByte($link, PEER_WAIT_MS);
+            $log[] = named(control($reply));
+            if ($reply == ACK) {
+                $i = $i + 1;
+                $refused = 0;
+            } else {
+                $refused = $refused + 1;
+            }
+        }
+        transmit($link, control(EOT));
+        close($link);
+        return strings.join($log, "");
+    };
+}
+
+func testRecordsOverTcpAreWholeOrRefused() {
+    def server as net.Listener init listen("127.0.0.1:0");
+    def address as string init net.address($server);
+    def text as string init "H|\\^&\rP|1\rO|1|S-1||^^^GLU\rR|1|^^^GLU|5.4|mmol/L|3.9^6.1\r" +
+        "R|2|^^^K|6.9|mmol/L|3.5^5.1|HH\rL|1|N\r";
+    def records as list of string init strings.split(strings.trimSuffix($text, "\r"), "\r");
+    # one record per frame, then every record in pieces
+    def whole as list of string init [];
+    def pieces as list of string init [];
+    for (def r in $records) {
+        $whole[] = $r + "<CR>";
+        $pieces[] = "+" + $r[..2];
+        $pieces[] = "+" + $r[2..];
+        $pieces[] = "<CR>";
+    }
+    for (def frames in [$whole, $pieces]) {
+        def peer as task of string init instrument($address, $frames);
+        def link as Link init accept($server, profile());
+        def got as list of Message init receive($link, 3000);
+        close($link);
+        testing.assertEqual(task.wait($peer), strings.replicate("<ACK>", len($frames) + 1));
+        testing.assertEqual(encode($got[0]), $text);
+        testing.assertEqual(results($got[0])[1].value, "6.9");
+    }
+    # the glucose record without its CR
+    $whole[3] = $records[3];
+    def peer as task of string init instrument($address, $whole);
+    def link as Link init accept($server, profile());
+    try {
+        receive($link, 3000);
+        missed("a record without its CR");
+    } catch (e) {
+        testing.assertEqual($e.kind, "astm");
+        testing.assertEqual($e.message, "astm: the transmission ended after a refused frame");
+    }
+    close($link);
+    testing.assertEqual(
+        task.wait($peer),
+        strings.replicate("<ACK>", 4) + strings.replicate("<NAK>", 7));
+    net.close($server);
+}
+
+/**
+ * The milliseconds `receive` runs until it fails with kind "timeout".
+ *
+ * @param l {Link} the link
+ * @return {int} the milliseconds, -1 when it does not fail so
+ */
+func timedOut(l as Link) {
+    def start as time.Time init time.now();
+    try {
+        receive($l, 1000);
+    } catch (e) {
+        if ($e.kind == "timeout") {
+            return since($start);
+        }
+    }
+    return -1;
+}
+
+func testTheFrameTimerCoversTheWholeFrame() {
+    for (def first in ["w <STX>1", "w x"]) {
+        def l as Link init pipe();
+        def steps as list of string init ["w <ENQ>", "r", $first];
+        for (def i in 0..30) {
+            $steps[] = "s 100";
+            $steps[] = "w A";
+        }
+        def p as task of string init peer($l, $steps);
+        def took as int init timedOut($l);
+        testing.assertTrue($took >= 400 and $took < 2000);
+        task.cancel($p);
+        task.discard($p);
+    }
+}
+
+func testSettlingHasATimeLimit() {
+    def l as Link init pipe();
+    def steps as list of string init ["r", "w <ACK>", "r", "w <NAK>"];
+    for (def i in 0..100) {
+        $steps[] = "s 20";
+        $steps[] = "w x";
+    }
+    def p as task of string init peer($l, $steps);
+    try {
+        send($l, parse(SMALL));
+        missed("a line that does not go quiet");
+    } catch (e) {
+        testing.assertEqual($e.kind, "timeout");
+        testing.assertEqual(
+            $e.message,
+            "astm: the line does not go quiet within 400 ms after a refused frame");
+    }
+    task.wait($p);
 }

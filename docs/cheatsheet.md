@@ -24,7 +24,7 @@ field 1 is the record type.
 | `DEFAULT_DELIMITERS` | `'\|\^&'` | field `\|`, repeat `\`, component `^`, escape `&`: what most instruments use |
 | `DEFAULT_FRAME_SIZE` | `240` | the most text bytes in a frame, as LIS01 sets it |
 | `DEFAULT_REPLY_TIMEOUT_MS` | `15000` | how long a sender waits for a reply |
-| `DEFAULT_FRAME_TIMEOUT_MS` | `30000` | how long a receiver waits for the next frame |
+| `DEFAULT_FRAME_TIMEOUT_MS` | `30000` | how long a receiver waits for the next frame, and then for its end |
 | `DEFAULT_MAX_BYTES` | `131072` | the largest transmission read or sent: 128 KiB, over a thousand results |
 | `MAX_FIELDS` | `262144` | the most fields, repeats and components `parse` reads in one call |
 | `MAX_RECORDS` | `16384` | the most records `parse` reads in one call |
@@ -159,7 +159,7 @@ field 1 is the record type.
 | `frameSize as int` | the most text bytes in a frame, both ways, 1 to 64000 |
 | `retries as int` | how often a refused frame is sent again, and busy NAKs waited out, 0 to 100 |
 | `replyTimeoutMs as int` | how long a sender waits for a reply |
-| `frameTimeoutMs as int` | how long a receiver waits for the next frame |
+| `frameTimeoutMs as int` | how long a receiver waits for the next frame, and then for its end |
 | `busyWaitMs as int` | how long a sender waits after a busy NAK |
 | `contentionWaitMs as int` | how long the side that lost contention waits before its next ENQ |
 | `maxBytes as int` | the largest transmission, 1024 to 67108864 bytes |

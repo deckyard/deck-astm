@@ -46,7 +46,8 @@ def const CHUNK as int init 4096;
  * @field retries {int} how often a frame refused with NAK is sent again, and how many busy NAKs to
  *   an ENQ are waited out: 0 to 100, 6 by default
  * @field replyTimeoutMs {int} how long a sender waits for a reply: 15000 by default
- * @field frameTimeoutMs {int} how long a receiver waits for the next frame: 30000 by default
+ * @field frameTimeoutMs {int} how long a receiver waits for the next frame, and then for its end:
+ *   30000 by default
  * @field busyWaitMs {int} how long a sender waits after a busy NAK before the next ENQ: 10000 by
  *   default
  * @field contentionWaitMs {int} how long a side that lost contention waits before its next ENQ:
@@ -406,6 +407,22 @@ func readByte(l as Link, ms as int) {
 }
 
 /**
+ * The next byte the other side sent, within a time that several reads share.
+ *
+ * @param l {Link} the link
+ * @param start {time.Time} when that time began
+ * @param ms {int} how long it is
+ * @return {int} the byte, -1 when none came before its end
+ */
+func readBefore(l as Link, start as time.Time, ms as int) {
+    def left as int init $ms - since($start);
+    if ($left <= 0) {
+        return -1;
+    }
+    return readByte($l, $left);
+}
+
+/**
  * Read what the connection has within a deadline.
  *
  * @param l {Link} a `tcp` or `serial` link
@@ -755,11 +772,18 @@ func drain(l as Link) {
  * to a refused frame is not taken as the reply to its next copy.
  *
  * @param l {Link} the link
- * @throws {Error} kind "limit" when more than the largest transmission arrives without a pause
+ * @throws {Error} kind "limit" when more than the largest transmission arrives without a pause;
+ *   kind "timeout" when the line is not quiet within the reply timeout
  */
 func settle(l as Link) {
+    def start as time.Time init time.now();
     def dropped as int init 0;
     while (readByte($l, SETTLE_MS) != -1) {
+        if (since($start) >= $l.profile.replyTimeoutMs) {
+            failTimeout(io.sprintf(
+                "the line does not go quiet within %d ms after a refused frame",
+                $l.profile.replyTimeoutMs));
+        }
         $dropped = $dropped + 1;
         if ($dropped > $l.profile.maxBytes) {
             failLimit("the line does not go quiet after a refused frame");
@@ -849,16 +873,22 @@ func transferIn(l as Link) {
     def expected as int init 1;
     def received as int init 0;
     def ended as bool init true;
+    # the last byte of the text so far, a CR between records
+    def last as int init CR;
+    # the last frame was answered with NAK and has not been repeated
+    def refused as bool init false;
     def total as int init 0;
     def wire as int init 0;
     def stalled as int init 0;
     def pending as int init -1;
+    def start as time.Time init time.now();
     def parts as list of bytes init [];
     while (true) {
         def b as int init $pending;
         $pending = -1;
         if ($b == -1) {
-            $b = readByte($l, $p.frameTimeoutMs);
+            # noise between frames does not restart the timer
+            $b = readBefore($l, $start, $p.frameTimeoutMs);
         }
         if ($b == -1) {
             failTimeout(io.sprintf(
@@ -873,10 +903,20 @@ func transferIn(l as Link) {
             def f as Frame init readFrame($l);
             $wire = $wire + $f.size;
             $pending = $f.next;
+            def tail as int init $last;
+            if (len($f.text) > 0) {
+                $tail = $f.text[len($f.text) - 1];
+            }
             if ($f.problem != "") {
                 if ($f.next != EOT) {
                     transmit($l, control(NAK));
+                    $refused = true;
                 }
+                $stalled = $stalled + 1;
+            } elseif ($f.number == $expected and $f.final and $tail != CR) {
+                # the next record would continue this one
+                transmit($l, control(NAK));
+                $refused = true;
                 $stalled = $stalled + 1;
             } elseif ($f.number == $expected) {
                 $total = $total + len($f.text);
@@ -885,6 +925,8 @@ func transferIn(l as Link) {
                 }
                 $parts[] = $f.text;
                 $ended = $f.final;
+                $last = $tail;
+                $refused = false;
                 $received = $received + 1;
                 $expected = ($expected + 1) % 8;
                 $stalled = 0;
@@ -895,9 +937,14 @@ func transferIn(l as Link) {
             } else {
                 $stalled = $stalled + 1;
                 transmit($l, control(NAK));
+                $refused = true;
             }
+            $start = time.now();
         }
         checkProgress($wire, $stalled, $p);
+    }
+    if ($refused) {
+        fail("the transmission ended after a refused frame");
     }
     if (not $ended) {
         fail("the transmission ended inside a record: its last frame ended with ETB");
@@ -927,18 +974,20 @@ func checkProgress(wire as int, stalled as int, p as Profile) {
 }
 
 /**
- * Read a frame after its STX, up to its LF, and check it.
+ * Read a frame after its STX, up to its LF, and check it. The whole frame
+ * has the frame timeout, not each byte.
  *
  * @param l {Link} the link
  * @return {Frame} the frame, with `problem` set when it is refused
  */
 func readFrame(l as Link) {
     def p as Profile init $l.profile;
+    def start as time.Time init time.now();
     def raw as bytes;
     def limit as int init $p.frameSize + 6;
     def count as int init 0;
     while (true) {
-        def b as int init readByte($l, $p.frameTimeoutMs);
+        def b as int init readBefore($l, $start, $p.frameTimeoutMs);
         if ($b == -1) {
             failTimeout(io.sprintf(
                 "a frame did not end within %d ms; the transmission is dropped",
